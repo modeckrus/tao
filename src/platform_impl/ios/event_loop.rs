@@ -99,6 +99,14 @@ impl<T: 'static> EventLoopWindowTarget<T> {
   pub fn set_badge_count(&self, count: i32) {
     set_badge_count(count);
   }
+
+  /// Registers the app for remote notifications (APNS).
+  pub fn register_for_remote_notifications(&self) {
+    unsafe {
+      let app: id = msg_send![class!(UIApplication), sharedApplication];
+      let () = msg_send![app, registerForRemoteNotifications];
+    }
+  }
 }
 
 #[derive(Default, Debug, Copy, Clone, PartialEq, Eq, Hash)]

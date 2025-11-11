@@ -136,6 +136,20 @@ pub enum Event<'a, T: 'static> {
   /// Emitted when the app is open by external resources, like opening a file or deeplink.
   Opened { urls: Vec<url::Url> },
 
+  /// Emitted when the APNS device token is received.
+  ///
+  /// ## Platform-specific
+  ///
+  /// - **iOS**: Fired when the device token for push notifications is received.
+  DeviceTokenReceived { token: String },
+
+  /// Emitted when APNS registration fails.
+  ///
+  /// ## Platform-specific
+  ///
+  /// - **iOS**: Fired when registration for push notifications fails.
+  DeviceTokenFailed { error: String },
+
   /// ## Platform-specific
   ///
   /// - **macOS**: https://developer.apple.com/documentation/appkit/nsapplicationdelegate/1428638-applicationshouldhandlereopen with return value same as hasVisibleWindows
@@ -165,6 +179,12 @@ impl<T: Clone> Clone for Event<'static, T> {
       Suspended => Suspended,
       Resumed => Resumed,
       Opened { urls } => Opened { urls: urls.clone() },
+      DeviceTokenReceived { token } => DeviceTokenReceived {
+        token: token.clone(),
+      },
+      DeviceTokenFailed { error } => DeviceTokenFailed {
+        error: error.clone(),
+      },
       Reopen {
         has_visible_windows,
       } => Reopen {
@@ -189,6 +209,8 @@ impl<'a, T> Event<'a, T> {
       Suspended => Ok(Suspended),
       Resumed => Ok(Resumed),
       Opened { urls } => Ok(Opened { urls }),
+      DeviceTokenReceived { token } => Ok(DeviceTokenReceived { token }),
+      DeviceTokenFailed { error } => Ok(DeviceTokenFailed { error }),
       Reopen {
         has_visible_windows,
       } => Ok(Reopen {
@@ -215,6 +237,8 @@ impl<'a, T> Event<'a, T> {
       Suspended => Some(Suspended),
       Resumed => Some(Resumed),
       Opened { urls } => Some(Opened { urls }),
+      DeviceTokenReceived { token } => Some(DeviceTokenReceived { token }),
+      DeviceTokenFailed { error } => Some(DeviceTokenFailed { error }),
       Reopen {
         has_visible_windows,
       } => Some(Reopen {

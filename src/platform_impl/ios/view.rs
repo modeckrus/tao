@@ -17,8 +17,8 @@ use crate::{
     app_state::{self, OSCapabilities},
     event_loop::{self, EventProxy, EventWrapper},
     ffi::{
-      id, nil, CGFloat, CGPoint, CGRect, UIForceTouchCapability, UIInterfaceOrientationMask,
-      UIRectEdge, UITouchPhase, UITouchType, BOOL, NO, YES,
+      id, nil, CGFloat, CGPoint, CGRect, NSUInteger, UIForceTouchCapability,
+      UIInterfaceOrientationMask, UIRectEdge, UITouchPhase, UITouchType, BOOL, NO, YES,
     },
     window::PlatformSpecificWindowBuilderAttributes,
     DeviceId,
@@ -646,6 +646,42 @@ pub fn create_delegate_class() {
     }
   }
 
+  extern "C" fn application_did_register_for_remote_notifications_with_device_token(
+    _: &Object,
+    _: Sel,
+    _: id,
+    device_token: id,
+  ) {
+    unsafe {
+      let length: NSUInteger = msg_send![device_token, length];
+      let bytes: *const u8 = msg_send![device_token, bytes];
+      let token_bytes = std::slice::from_raw_parts(bytes, length as usize);
+      let token = token_bytes
+        .iter()
+        .map(|b| format!("{:02x}", b))
+        .collect::<String>();
+      app_state::handle_nonuser_event(EventWrapper::StaticEvent(Event::DeviceTokenReceived {
+        token,
+      }));
+    }
+  }
+
+  extern "C" fn application_did_fail_to_register_for_remote_notifications_with_error(
+    _: &Object,
+    _: Sel,
+    _: id,
+    error: id,
+  ) {
+    unsafe {
+      let error_description: id = msg_send![error, localizedDescription];
+      let c_str: *const c_char = msg_send![error_description, UTF8String];
+      let error_str = CStr::from_ptr(c_str).to_string_lossy().into_owned();
+      app_state::handle_nonuser_event(EventWrapper::StaticEvent(Event::DeviceTokenFailed {
+        error: error_str,
+      }));
+    }
+  }
+
   let ui_responder = class!(UIResponder);
   let mut decl = ClassDecl::new(
     CStr::from_bytes_with_nul(b"AppDelegate\0").unwrap(),
@@ -689,6 +725,18 @@ pub fn create_delegate_class() {
     decl.add_method(
       sel!(applicationWillTerminate:),
       will_terminate as extern "C" fn(_, _, _),
+    );
+
+    decl.add_method(
+      sel!(application:didRegisterForRemoteNotificationsWithDeviceToken:),
+      application_did_register_for_remote_notifications_with_device_token
+        as extern "C" fn(_, _, _, _),
+    );
+
+    decl.add_method(
+      sel!(application:didFailToRegisterForRemoteNotificationsWithError:),
+      application_did_fail_to_register_for_remote_notifications_with_error
+        as extern "C" fn(_, _, _, _),
     );
 
     decl.register();
